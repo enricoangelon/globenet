@@ -1,0 +1,10 @@
+# Globenet patch series, applied in this order on top of the Chromium
+# version in ../chromium_version.txt. One concern per patch, one
+# repository per patch. Read docs/ARCHITECTURE.md before adding one.
+
+# Branding: names, bundle ID, profile directory.
+globenet/branding/product-name.patch
+globenet/branding/user-data-dir.patch
+
+# macOS 10.13 High Sierra support.
+globenet/legacy-mac/no-obsolete-os-warning.patch

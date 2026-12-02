@@ -1,0 +1,4 @@
+# Append to flags.gn for the "audit" build (see docs/HIGH_SIERRA.md).
+# Keeps going past -Wunguarded-availability diagnostics so one build lists
+# every API that is newer than macOS 10.13, instead of stopping at the first.
+treat_warnings_as_errors = false

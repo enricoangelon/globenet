@@ -1,0 +1,35 @@
+Subject: Do not warn that the macOS version is unsupported
+
+Upstream shows an "obsolete system" infobar on any macOS at or below
+kMacOSReleaseBeingObsoleted (12 in M159). base::mac::MacOSMajorVersion()
+returns 10 on High Sierra, so every Globenet user would see it.
+
+diff --git a/chrome/browser/obsolete_system/obsolete_system_mac.cc b/chrome/browser/obsolete_system/obsolete_system_mac.cc
+index de80fe5033d225e1c70776565ae496064fe9708b..2286a8a9e6c9552179e9e4f6fe298c7726d5f810 100644
+--- a/chrome/browser/obsolete_system/obsolete_system_mac.cc
++++ b/chrome/browser/obsolete_system/obsolete_system_mac.cc
+@@ -17,10 +17,11 @@ constexpr int kMacOSReleaseBeingObsoleted = 12;
+ namespace ObsoleteSystem {
+ 
+ bool IsObsoleteNowOrSoon() {
+-  // Warn for the last three mstones.
+-  if (CHROME_VERSION_MAJOR >= kLastMStoneWithSupport - 2) {
+-    return base::mac::MacOSMajorVersion() <= kMacOSReleaseBeingObsoleted;
+-  }
++  // Globenet supports macOS 10.13 and later: never warn about the OS.
++  // Referencing the upstream constants keeps -Wunused-const-variable quiet
++  // and lets this hunk survive upstream bumping their values.
++  static_cast<void>(kLastMStoneWithSupport);
++  static_cast<void>(kMacOSReleaseBeingObsoleted);
+   return false;
+ }
+ 
+@@ -29,7 +30,7 @@ std::u16string LocalizedObsoleteString() {
+ }
+ 
+ bool IsEndOfTheLine() {
+-  return CHROME_VERSION_MAJOR >= kLastMStoneWithSupport;
++  return false;
+ }
+ 
+ const char* GetLinkURL() {

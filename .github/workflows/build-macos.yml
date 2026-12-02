@@ -1,0 +1,94 @@
+name: Build (macOS)
+
+# Full Chromium build. Not yet run end to end: expect to fix things the first
+# time.
+#
+# GitHub-hosted runners are too small for Chromium (it needs ~100 GB of disk
+# and longer than the 6-hour job limit), so this runs on a self-hosted Mac
+# with Xcode (Settings -> Actions -> Runners). The Chromium checkout is kept
+# in ~/globenet-chromium between runs so later builds are incremental.
+
+on:
+  workflow_dispatch:
+    inputs:
+      audit:
+        description: "Audit build: continue past availability errors and produce the 10.13 worklist"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 1440
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up depot_tools
+        run: |
+          if [ ! -d "$HOME/depot_tools" ]; then
+            git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$HOME/depot_tools"
+          fi
+          echo "$HOME/depot_tools" >> "$GITHUB_PATH"
+          echo "CHROMIUM=$HOME/globenet-chromium" >> "$GITHUB_ENV"
+
+      - name: Fetch Chromium
+        run: |
+          if [ -d "$CHROMIUM/src/.git" ]; then
+            python3 tools/globenet.py reset --dir "$CHROMIUM/src" --force
+          fi
+          python3 tools/globenet.py fetch --dir "$CHROMIUM"
+
+      - name: Apply overlay and patches
+        run: python3 tools/globenet.py apply --dir "$CHROMIUM/src"
+
+      - name: Configure
+        env:
+          AUDIT: ${{ inputs.audit }}
+        run: |
+          if [ "$AUDIT" = "true" ]; then out="$CHROMIUM/src/out/Audit"; else out="$CHROMIUM/src/out/Release"; fi
+          mkdir -p "$out"
+          cat flags.gn > "$out/args.gn"
+          if [ "$AUDIT" = "true" ]; then cat flags.audit.gn >> "$out/args.gn"; fi
+          echo "OUT=$out" >> "$GITHUB_ENV"
+          cd "$CHROMIUM/src" && gn gen "$out"
+
+      - name: Build
+        env:
+          AUDIT: ${{ inputs.audit }}
+        run: |
+          cd "$CHROMIUM/src"
+          if [ "$AUDIT" = "true" ]; then
+            autoninja -C "$OUT" chrome -k 0 2>&1 | tee "$RUNNER_TEMP/build.log" || true
+          else
+            autoninja -C "$OUT" chrome 2>&1 | tee "$RUNNER_TEMP/build.log"
+          fi
+
+      - name: 10.13 worklist
+        if: inputs.audit
+        run: |
+          python3 tools/globenet.py availability-report "$RUNNER_TEMP/build.log" > "$RUNNER_TEMP/worklist.md"
+          head -c 900000 "$RUNNER_TEMP/worklist.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Package
+        if: ${{ !inputs.audit }}
+        run: |
+          app="$(find "$OUT" -maxdepth 1 -name '*.app' | head -n1)"
+          otool -l "$app/Contents/MacOS/"* | grep -A4 LC_BUILD_VERSION | head -n 8
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Globenet-mac-x64.zip"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ inputs.audit && 'audit' || 'globenet-mac-x64' }}
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/worklist.md
+            ${{ runner.temp }}/Globenet-mac-x64.zip
+          if-no-files-found: ignore

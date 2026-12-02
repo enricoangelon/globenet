@@ -1,0 +1,33 @@
+# GN args for a Globenet release build. Copy to out/<dir>/args.gn.
+# Anything that can be done here instead of in a patch should be done here:
+# GN args never conflict with upstream changes.
+
+# High Sierra only runs on Intel Macs. On an Apple Silicon build host this
+# cross-compiles to x86_64.
+target_os = "mac"
+target_cpu = "x64"
+
+# Both are declare_args() in build/config/mac/mac_sdk.gni, so lowering the
+# floor from Chromium's 13.0 needs no patch. mac_deployment_target sets
+# -mmacos-version-min (what the compiler checks API availability against);
+# mac_min_system_version sets LSMinimumSystemVersion in Info.plist.
+mac_deployment_target = "10.13"
+mac_min_system_version = "10.13"
+
+is_official_build = true
+is_debug = false
+is_chrome_branded = false
+symbol_level = 0
+blink_symbol_level = 0
+
+# PGO is off for now. Turning it on (2) needs the profiles that the
+# checkout_pgo_profiles gclient variable downloads.
+chrome_pgo_phase = 0
+
+# Linking against a new SDK with a 10.13 target can print linker warnings
+# that are harmless; do not fail the build on them.
+fatal_linker_warnings = false
+
+# H.264/AAC playback.
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"

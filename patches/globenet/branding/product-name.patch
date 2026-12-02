@@ -1,0 +1,34 @@
+Subject: Brand the product as Globenet
+
+The build reads product names, the bundle ID and the copyright line from
+chrome/app/theme/chromium/BRANDING. It names the app bundle, the helper
+apps, the framework and fills Info.plist. PRODUCT_FULLNAME also becomes
+PRODUCT_FULLNAME_STRING in chrome_version.h, which chrome_constants.cc
+uses to find the helpers, so the names stay consistent at run time.
+
+UI strings ("About Chromium" and so on) come from chromium_strings.grd
+and are not changed here; see docs/ROADMAP.md.
+
+diff --git a/chrome/app/theme/chromium/BRANDING b/chrome/app/theme/chromium/BRANDING
+index f8363d5b294fe210ebfdd18374e95b54d6ff5c17..1793ec0cb0ec3b5bb8814130a141fd4989e20545 100644
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -1,10 +1,10 @@
+-COMPANY_FULLNAME=The Chromium Authors
+-COMPANY_SHORTNAME=The Chromium Authors
+-PRODUCT_FULLNAME=Chromium
+-PRODUCT_SHORTNAME=Chromium
+-PRODUCT_INSTALLER_FULLNAME=Chromium Installer
+-PRODUCT_INSTALLER_SHORTNAME=Chromium Installer
+-COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
+-MAC_BUNDLE_ID=org.chromium.Chromium
++COMPANY_FULLNAME=The Globenet Authors
++COMPANY_SHORTNAME=The Globenet Authors
++PRODUCT_FULLNAME=Globenet
++PRODUCT_SHORTNAME=Globenet
++PRODUCT_INSTALLER_FULLNAME=Globenet Installer
++PRODUCT_INSTALLER_SHORTNAME=Globenet Installer
++COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Globenet Authors and The Chromium Authors. All rights reserved.
++MAC_BUNDLE_ID=io.github.enricoangelon.globenet
+ MAC_CREATOR_CODE=Cr24
+ MAC_TEAM_ID=

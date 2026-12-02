@@ -1,0 +1,28 @@
+name: Patches
+
+# Every push and pull request: do all patches still apply to the pinned
+# Chromium version, and do the overlay files stay new? Downloads only the
+# files the patches touch, so this takes a minute, not hours.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Series applies to pinned Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tool tests
+        run: python3 -m unittest discover -s tools/tests -v
+
+      - name: Check the series
+        run: python3 tools/globenet.py check

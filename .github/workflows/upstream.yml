@@ -1,0 +1,110 @@
+name: Upstream
+
+# Daily: if Chromium has a newer release on the chosen channel, 3-way rebase
+# every patch onto it.
+#   all patches apply -> pull request "Update Chromium to <version>"
+#   anything conflicts -> issue "Patches conflict with Chromium <version>"
+#
+# Channel: repository variable CHROMIUM_CHANNEL (stable by default; set it
+# to "extended" for a new major version every 8 weeks instead of every 4).
+# Opening pull requests needs Settings -> Actions -> General -> "Allow GitHub
+# Actions to create and approve pull requests".
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Chromium version to rebase onto (empty: newest on the channel)"
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CHANNEL: ${{ vars.CHROMIUM_CHANNEL || 'stable' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the target version
+        id: target
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            version="$REQUESTED"
+          else
+            version="$(python3 tools/globenet.py latest --channel "$CHANNEL" --only-if-newer)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$version" ]; then
+            echo "Chromium $(cat chromium_version.txt) is the newest on the $CHANNEL channel." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Rebase the patches
+        id: rebase
+        if: steps.target.outputs.version != ''
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          set +e
+          python3 tools/globenet.py rebase --to "$VERSION" --write --report "$RUNNER_TEMP/report.md"
+          status=$?
+          set -e
+          [ -f "$RUNNER_TEMP/report.md" ] && cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          # 0 = clean, 1 = conflicts (reported below), 2 = the tool itself failed
+          [ "$status" -le 1 ]
+
+      - name: Open a pull request
+        if: steps.rebase.outputs.status == '0'
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          branch="upstream/$VERSION"
+          # Open or closed: either way a person has seen it, so do not reopen.
+          pr="$(gh pr list --head "$branch" --state all --json number --jq '.[0].number')"
+          if [ -n "$pr" ]; then
+            echo "Pull request #$pr already exists for $branch."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A chromium_version.txt patches
+          git commit -m "Update Chromium to $VERSION"
+          # --force: a branch left behind by a run that failed before
+          # opening its pull request is replaced, not a reason to stop.
+          git push --force origin "$branch"
+          gh pr create --head "$branch" --title "Update Chromium to $VERSION" \
+            --body-file "$RUNNER_TEMP/report.md"
+
+      - name: Report conflicts
+        if: steps.rebase.outputs.status == '1'
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          title="Patches conflict with Chromium $VERSION"
+          existing="$(gh issue list --state open --search "\"$title\" in:title" \
+            --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)"
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/report.md"
+          fi

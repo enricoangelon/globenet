@@ -1,0 +1,19 @@
+Subject: Keep the profile in ~/Library/Application Support/Globenet
+
+Unbranded builds fall back to "Chromium" as the profile directory, so
+Globenet would share (and could corrupt) the profile of a real Chromium
+install on the same Mac.
+
+diff --git a/chrome/common/chrome_paths_mac.mm b/chrome/common/chrome_paths_mac.mm
+index 6829c9cb92c228dd19d44c9f739bf4595720cc2d..2e819d0de6a94e516ff737dede8aaa2566194172 100644
+--- a/chrome/common/chrome_paths_mac.mm
++++ b/chrome/common/chrome_paths_mac.mm
+@@ -37,7 +37,7 @@ char* ProductDirNameForBundle(NSBundle* chrome_bundle) {
+ #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
+       product_dir_name = "Google/Chrome";
+ #else
+-      product_dir_name = "Chromium";
++      product_dir_name = "Globenet";
+ #endif
+     }
+ 
