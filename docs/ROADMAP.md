@@ -15,7 +15,7 @@
 - [ ] `overlay/globenet/compat/` library and its hook patch
 - [ ] Weak-link the frameworks that do not exist on 10.13
 - [ ] Guards and fallbacks, one patch per area
-- [ ] First launch on real 10.13 hardware
+- [ ] First launch on the 2009 test Mac, with software rendering (it has no Metal GPU)
 - [ ] A self-hosted Mac runner for `build-macos.yml`
 
 ## Later: a real product

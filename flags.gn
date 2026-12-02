@@ -7,6 +7,11 @@
 target_os = "mac"
 target_cpu = "x64"
 
+# There is deliberately no -march anywhere. For macOS 10.12+ targets clang
+# already assumes "penryn" (45 nm Core 2 Duo: SSE4.1, no SSE4.2/POPCNT/AVX),
+# the oldest CPU that runs High Sierra and the CPU of our 2009 test Mac.
+# Raising it would make Globenet crash with "Illegal instruction" there.
+
 # Both are declare_args() in build/config/mac/mac_sdk.gni, so lowering the
 # floor from Chromium's 13.0 needs no patch. mac_deployment_target sets
 # -mmacos-version-min (what the compiler checks API availability against);
