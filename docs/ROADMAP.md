@@ -15,7 +15,8 @@
 - [ ] `overlay/globenet/compat/` library and its hook patch
 - [ ] Weak-link the frameworks that do not exist on 10.13
 - [ ] Guards and fallbacks, one patch per area
-- [ ] First launch on the 2009 test Mac, with software rendering (it has no Metal GPU)
+- [ ] First launch on the test iMac (Late 2009, no Metal) with software rendering
+- [ ] Try GPU acceleration on the test iMac over OpenGL (`--use-angle=gl`); if it works, make it the default on Macs without Metal
 - [ ] A self-hosted Mac runner for `build-macos.yml`
 
 ## Later: a real product

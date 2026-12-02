@@ -8,16 +8,16 @@
 | Last Google release for 10.13 | Chrome 116 (2023) |
 | Pinned Chromium | 159.0.8154.34, which builds with `mac_deployment_target = "13.0"` |
 | Gap | five macOS releases of API: 10.14, 10.15, 11, 12 and 13 |
-| Test machine | a 2009 Core 2 Duo Mac on High Sierra, with no Metal GPU (see below) |
+| Test machine | iMac10,1 (Late 2009): Core 2 Duo E7600 3.06 GHz, Radeon HD 4670 (no Metal), 16 GB, SSD, macOS 10.13.6 |
 | Globenet build | none yet |
 
 Upstream raises the floor in two steps. First `mac_min_system_version` goes up, which only blocks launch. Later `mac_deployment_target` goes up, after which upstream code stops checking for older systems and calls newer APIs directly. Chromium 150 was the last release for macOS 12 (see `chrome/browser/obsolete_system/obsolete_system_mac.cc`). Every API from 10.14 to 13.0 that Chromium 159 uses now needs a fallback for 10.13.
 
 **Prior work.** [Chromium Legacy](https://github.com/blueboxd/chromium-legacy) did this work for Mac OS X 10.7 to 10.14 as a git fork. Its last stable build was Chromium 124 (May 2024), and its last code push was in April 2025. Its commit history shows the kind of work involved, which is mostly small changes repeated in many places: *guard `VTIsHardwareDecodeSupported()`*, *weaken CryptoTokenKit.framework*, *avoid using `[NSWindow convertPointFromScreen:]`*. It is the best map of what breaks. It also shows how much maintenance this takes, since one person keeping a fork current eventually stopped.
 
-## The test machine: a 2009 Core 2 Duo
+## The test machine: a Late 2009 iMac
 
-Globenet's first test Mac is a 2009 Core 2 Duo running High Sierra. That is about the oldest hardware High Sierra runs on, which makes it a good worst case: if Globenet works there, it works on every High Sierra Mac. Run `bash tools/mac-sysinfo.sh` on it to record the exact model, CPU flags, GPU and memory.
+Globenet's test Mac is an iMac10,1 (Late 2009) on macOS 10.13.6, with a Core 2 Duo E7600 at 3.06 GHz, an ATI Radeon HD 4670, 16 GB of memory and an SSD. Memory and disk are not a concern; the two-core CPU and the missing Metal are. That is about the oldest hardware High Sierra runs on, which makes it a good worst case: if Globenet works there, it works on every High Sierra Mac. Run `bash tools/mac-sysinfo.sh` on it to record the exact model, CPU flags, GPU and memory.
 
 **CPU: should be fine.** All 2009 Core 2 Duo Macs use 45 nm "Penryn" chips (SSE4.1, but no SSE4.2, POPCNT or AVX). This was checked in the Chromium 159 source:
 
@@ -27,12 +27,12 @@ Globenet's first test Mac is a 2009 Core 2 Duo running High Sierra. That is abou
 
 Never add `-march`, `-mavx` or similar flags to `flags.gn`. If this Mac crashes with "Illegal instruction", some code assumes a newer CPU.
 
-**GPU: no Metal.** No 2009 Mac has a GPU that supports Metal (they have NVIDIA GeForce 9400M-era or ATI Radeon HD 4000-series chips), and Chromium's graphics on Mac are built on Metal (ANGLE's Metal backend, Skia Graphite). Chromium has a way out:
+**GPU: no Metal, but OpenGL.** No 2009 Mac has a GPU that supports Metal, and Chromium's graphics on Mac default to Metal (ANGLE's Metal backend, Skia Graphite). There are two ways around that, and both should be tried:
 
-- ANGLE checks whether a Metal device exists before using it (`IsMetalDisplayAvailable()`).
-- The compositor has a Mac software path that draws on the CPU (`components/viz/service/display_embedder/software_output_device_mac.cc`).
+1. **Software rendering, the automatic fallback.** ANGLE checks whether a Metal device exists before using it (`IsMetalDisplayAvailable()`), and the compositor has a Mac path that draws on the CPU (`components/viz/service/display_embedder/software_output_device_mac.cc`). With no Metal, Chromium should fall back to drawing on the CPU. Expect it to work, but slowly on two cores.
+2. **OpenGL through ANGLE.** ANGLE's OpenGL backend for Mac is still compiled into Chromium 159 (`angle_enable_cgl = angle_enable_gl && is_mac` in `third_party/angle/gni/angle.gni`), and the `--use-angle=gl` switch selects it. The Radeon HD 4670 supports OpenGL 3.3 on macOS. If Chromium accepts that, this iMac gets GPU acceleration. Untested: Chromium may refuse GL on Mac in other places, and upstream may delete the backend in a later release, which would then need a patch or a GN arg to keep it.
 
-So on this Mac the GPU process should fail to start and Chromium should fall back to drawing on the CPU. That is the expected path, but nobody has tried it on a Mac without Metal yet. The first goal on this machine is to launch and browse with software rendering. Making it fast comes later. GPU acceleration on Macs without Metal is a separate, larger question.
+Nobody has tried either path on a Mac without Metal yet. The first goal on this machine is to launch and browse; making it fast comes after that.
 
 **It cannot build Chromium.** The newest Xcode that runs on High Sierra is far too old for Chromium, and two cores would take days. Build on a modern Mac and copy `Globenet.app` over.
 
@@ -42,6 +42,7 @@ So on this Mac the GPU process should fail to start and Chromium should fall bac
 2. Start it from Terminal to see its log: `Globenet.app/Contents/MacOS/Globenet --enable-logging=stderr`
 3. If it fails to start, look for a crash report in `~/Library/Logs/DiagnosticReports`. A dyld message naming a missing symbol means an API that is newer than 10.13 got linked strongly.
 4. If the window stays blank or flickers, add `--disable-gpu` to rule out the graphics fallback.
+5. Try GPU acceleration over OpenGL with `--use-angle=gl`, then open `chrome://gpu` and check whether compositing says "Hardware accelerated".
 
 ## The plan
 
